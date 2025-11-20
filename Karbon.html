@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Montana AI — Analisis Karbon & Tinggi</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<!-- Library Grafik -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+<style>
+  /* Base CSS */
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --muted:#9aa4b2;
+    --accent:#60a5fa; /* Blue */
+    --accent-2:#34d399; /* Green */
+    --accent-3:#f97316; /* Orange/Warning */
+    --glass: rgba(255,255,255,0.04);
+    --radius:12px;
+    font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#071023 0%, #081426 60%); color:#e6eef8; min-height:100vh; display:flex; align-items:flex-start; justify-content:center; padding:20px;}
+  .container{width:1200px; max-width:98%; display:grid; grid-template-columns:380px 1fr; gap:16px; align-items:start;}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid rgba(255,255,255,0.04); padding:16px; border-radius:var(--radius); box-shadow:0 8px 30px rgba(2,6,23,0.6);}
+  header h1{margin:0;font-size:20px;color:var(--accent);letter-spacing:0.5px}
+  header p{margin:6px 0 0 0;color:var(--muted);font-size:14px}
+  .left .section{margin-bottom:15px; border-bottom:1px solid rgba(255,255,255,0.04); padding-bottom:15px;}
+  .left .section:last-of-type{border-bottom:none; padding-bottom:0;}
+  label.small{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600;}
+  input, select{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.2);color:inherit;font-size:14px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--accent),#3b82f6);color:#012;cursor:pointer;font-weight:700;transition: all 0.2s; white-space: nowrap;}
+  .btn:hover{filter: brightness(1.1);}
+  .btn.ghost{background:transparent;border:1px solid var(--accent);color:var(--accent);font-weight:600;}
+  .btn.ghost:hover{background: rgba(96,165,250,0.1);}
+  .small-muted{font-size:12px;color:var(--muted)}
+  .saved-list{max-height:200px;overflow-y:auto;margin-top:8px;display:flex;flex-direction:column;gap:8px;padding:4px 0}
+  .saved-item{display:flex;gap:8px;align-items:center;padding:10px;border-radius:10px;background:var(--glass);border:1px solid rgba(255,255,255,0.02)}
+  .saved-item .meta{flex:1}
+  .saved-item button{border:0;background:transparent;color:var(--accent);cursor:pointer;padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.04); font-size: 12px; font-weight: 600;}
+  .top-summary{display:flex;gap:16px;align-items:center;justify-content:space-between; flex-wrap: wrap;}
+  .metrics{display:flex;gap:12px;flex-wrap:wrap}
+  .metric{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02)); padding:12px 18px;border-radius:10px;min-width:140px;text-align:left; border-left: 3px solid var(--accent-2);}
+  .metric.carbon{border-left-color: var(--accent); background: linear-gradient(180deg, rgba(96,165,250,0.05), rgba(96,165,250,0.02));}
+  .metric .label{font-size:13px;color:var(--muted)}
+  .metric .value{font-weight:700;font-size:18px;color:#fff;margin-top:4px}
+  #mCarbonHa.value{color:var(--accent);font-size:20px}
+  .charts{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+  .chart-card{padding:10px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02)); border-radius:10px}
+  canvas{width:100% !important;height:300px !important;background:transparent;border-radius:8px}
+  .table-wrap{margin-top:16px;max-height:350px;overflow-y:auto; border:1px solid rgba(255,255,255,0.04); border-radius: var(--radius);}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead th{position:sticky;top:0;background:rgba(2,6,23,0.9);padding:10px 8px;text-align:left;font-weight:600;color:var(--muted);border-bottom:1px solid rgba(255,255,255,0.04)}
+  tbody td{padding:10px 8px;border-bottom:1px dashed rgba(255,255,255,0.02)}
+  tbody tr:hover{background:rgba(255,255,255,0.03);}
+  .modal-back{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:1000}
+  .modal{background:var(--card);padding:25px;border-radius:var(--radius);width:90%;max-width:550px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 10px 40px rgba(0,0,0,0.5);}
+  .modal h3{margin-top:0;border-bottom:1px solid rgba(255,255,255,0.04);padding-bottom:10px;font-size:18px;}
+
+  /* UI/UX New Features */
+  .container.full-width-grid { grid-template-columns: 1fr; }
+  .container.full-width-grid .right { grid-column: 1 / -1; }
+  .charts{ grid-template-columns: 1fr 1fr; }
+  .chart-card canvas{ height:350px !important; }
+
+  #analysisOutput {
+    background: var(--glass);
+    padding: 15px;
+    border-radius: var(--radius);
+    max-height: 70vh;
+    overflow-y: auto;
+    margin-top: 15px;
+    border: 1px solid rgba(255,255,255,0.04);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  #analysisOutput h3, #analysisOutput h2 { color: var(--accent); margin-top: 1.5em; padding-bottom: 0.5em; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  #analysisOutput h2 { font-size: 1.5em; }
+  #analysisOutput h3 { font-size: 1.2em; }
+  #analysisOutput ul { margin-left: 1.5em; list-style-type: disc; }
+
+  /* Responsive */
+  @media (max-width:1200px){ 
+    .container{grid-template-columns:1fr; } 
+    .charts{grid-template-columns:1fr} 
+    canvas{height:250px!important} 
+    .container.full-width-grid .right { grid-column: auto; }
+    .left.hidden { display: none !important; }
+  }
+  @media (min-width: 1201px) {
+    /* Hide panel on large screens by default, ONLY on CSS */
+    .left.hidden { display: none !important; }
+    /* Ensure the grid adapts on large screens */
+    .container:not(.full-width-grid) { grid-template-columns: 380px 1fr; }
+    .container.full-width-grid { grid-template-columns: 1fr; }
+  }
+  
+  /* Loading Spinner */
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .spinner {
+    display: inline-block;
+    width: 1.25em;
+    height: 1.25em;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: #fff;
+    animation: spin 1s ease-in-out infinite;
+  }
+
+</style>
+</head>
+<body>
+  <div class="container" id="mainContainer">
+    <div class="card left" id="leftPanel">
+      <header>
+        <h1><span class="material-icons" style="font-size:24px;vertical-align:middle;margin-right:4px">forest</span> Montana AI — Analisis Pohon</h1>
+        <p>Dasboard Analisis Karbon Montana AI</p>
+      </header>
+
+      <div class="section">
+        <label class="small">Default API (Apps Script)</label>
+        <input id="defaultApi" value="https://script.google.com/macros/s/AKfycbxRk0oDvnyL-vriZfDxsuUvcGpqONTdRWlpXjTRXySR6jZ2_s7NNwYj3os_nIJ-lwdQkA/exec" />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnLoadDefault" class="btn"><span class="material-icons" style="font-size:18px">cloud_download</span>Muat Default</button>
+          <button id="btnAddDefault" class="btn ghost"><span class="material-icons" style="font-size:18px">save</span>Simpan ke Daftar</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <label class="small">Atau tempel URL Google Sheet / CSV / JSON</label>
+        <input id="inputUrl" placeholder="URL Google Sheet / CSV / JSON" />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="defaultSpacing" placeholder="Jarak Tanam (m) e.g. 4" style="width:120px" value="4"/>
+          <button id="btnAdd" class="btn" style="flex:1"><span class="material-icons" style="font-size:18px">add_circle</span>Tambah & Simpan</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <label class="small">Daftar Sumber Tersimpan (<span id="savedCount">0</span>)</label>
+        <div class="saved-list" id="savedList"></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnLoadAll" class="btn ghost"><span class="material-icons" style="font-size:18px">shuffle</span>Load Semua</button>
+          <button id="btnClearList" class="btn ghost"><span class="material-icons" style="font-size:18px">delete_forever</span>Hapus Daftar</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <label class="small">Upload Manual</label>
+        <input type="file" id="fileInput" accept=".csv,.json" />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnLoadFile" class="btn"><span class="material-icons" style="font-size:18px">upload_file</span>Muat File</button>
+          <button id="btnClearData" class="btn ghost"><span class="material-icons" style="font-size:18px">close</span>Kosongkan Data</button>
+        </div>
+        <div class="small-muted" style="margin-top:8px">Tinggi Sumber (cm) dikonversi ke Meter (m) untuk analisis.</div>
+      </div>
+    </div>
+
+    <div class="card right">
+
+      <!-- TOMBOL TOGGLE & RELOAD PAKSA (Perubahan di sini) -->
+      <div style="text-align:right; margin-bottom:12px; display:flex; justify-content:flex-end; gap:8px;">
+        <button id="btnForceReload" class="btn ghost" onclick="forceReloadData()" style="padding: 8px 14px; background: rgba(255, 99, 132, 0.1); color: #ff6384; border-color: #ff6384;">
+            <span class="material-icons" style="font-size:18px">refresh</span>
+            <span>Reload Paksa (Hapus Cache)</span>
+        </button>
+        <button id="toggleButton" class="btn ghost" onclick="toggleDataPanel()" style="padding: 8px 14px; background: rgba(96,165,250,0.1);">
+            <span class="material-icons" style="font-size:18px; transform:rotate(90deg)">menu</span>
+            <span>Sembunyikan Input Data</span>
+        </button>
+      </div>
+
+      <div class="top-summary">
+        <div>
+          <div style="font-size:16px;font-weight:700">Ringkasan Analisis</div>
+          <div class="small-muted">Total titik: <span id="totalCount">0</span> — Valid tinggi (10-10000 cm): <span id="validCount">0</span></div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="label">Mean Tinggi (m)</div><div id="mMean" class="value">-</div></div>
+          <div class="metric"><div class="label">Median Tinggi (m)</div><div id="mMedian" class="value">-</div></div>
+          <div class="metric"><div class="label">SD Tinggi (m)</div><div id="mSD" class="value">-</div></div>
+          <div class="metric carbon"><div class="label">Total Karbon (ton)</div><div id="mCarbonTotal" class="value">-</div></div>
+        </div>
+      </div>
+
+      <div class="charts">
+        <div class="chart-card">
+          <div style="display:flex;justify-content:space-between;align-items:center; padding: 4px 0;">
+            <div style="font-weight:600">Histogram Tinggi (10 cm - 10000 cm)</div>
+            <div class="small-muted">Distribusi frekuensi</div>
+          </div>
+          <canvas id="histogram"></canvas>
+        </div>
+        <div class="chart-card">
+          <div style="font-weight:600; padding: 4px 0;">Total Karbon (ton) per Tahun & Jenis Tanaman</div>
+          <canvas id="carbonByYear"></canvas>
+        </div>
+
+        <!-- Additional charts row -->
+        <div class="chart-card" style="grid-column:1/2">
+          <div style="display:flex;justify-content:space-between;align-items:center; padding: 4px 0;">
+            <div style="font-weight:600">Distribusi DBH</div>
+            <div class="small-muted">DBH (cm) — Per pohon</div>
+          </div>
+          <canvas id="dbhHistogram"></canvas>
+        </div>
+        <div class="chart-card">
+          <div style="font-weight:600; padding: 4px 0;">Distribusi Volume (m³ per pohon)</div>
+          <canvas id="volHistogram"></canvas>
+        </div>
+
+        <div class="chart-card" style="grid-column:1/3">
+          <div style="display:flex;justify-content:space-between;align-items:center; padding: 4px 0;">
+            <div style="font-weight:600">Total Volume & Estimasi Nilai Kayu Sengon</div>
+            <div class="small-muted">Total berdasarkan semua pohon valid</div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap">
+            <div class="metric"><div class="label">Total Volume Kayu</div><div id="totalVolumeM3" class="value">-</div></div>
+            <div class="metric"><div class="label">Total Volume (ton)</div><div id="totalVolumeTon" class="value">-</div></div>
+            <div class="metric"><div class="label">Estimasi Nilai Kayu Sengon (Rp)</div><div id="estValueSengon" class="value">-</div></div>
+            <div class="metric"><div class="label">Harga Sengon / m³ <span title="Harga kayu sengon per m³ (ubah sesuai pasar)" style="margin-left:6px;color:var(--muted);font-weight:600">(?)</span></div><div id="woodPriceDisplay" class="value">-</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Tgl</th><th>Tinggi (m)</th><th>DBH (cm)</th><th>Vol (m³)</th><th>Bio (kg)</th><th>C (kg)</th><th>C/pohon (kg)</th><th></th></tr></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:15px;flex-wrap:wrap">
+        <button id="btnExportCsv" class="btn"><span class="material-icons" style="font-size:18px">download</span>Export CSV (BOM)</button>
+        <button id="btnDetectBimodal" class="btn ghost"><span class="material-icons" style="font-size:18px">bubble_chart</span>Deteksi Bimodal</button>
+      </div>
+
+      <!-- NEW: ANALISIS NARASI OTOMATIS -->
+      <div class="card" style="padding:15px; grid-column:1/3; margin-top: 16px;">
+          <div style="font-weight:700; font-size:16px; color:var(--accent-2)">Laporan Analisis Komprehensif Otomatis</div>
+          <p class="small-muted" style="margin-top:4px">Narasi dinamis disesuaikan dengan data yang dimuat. Ideal untuk laporan resmi.</p>
+          
+          <button id="btnGenerateAnalysis" class="btn" onclick="generateAnalysis()" style="margin-top:10px; padding:12px 14px; width:100%; background: linear-gradient(90deg,var(--accent-2),#10b981);">
+              <span class="material-icons" style="font-size:20px">article</span>
+              Generate Narasi Analisis (Terkini)
+          </button>
+          
+          <div id="analysisOutput">
+              <p style="text-align:center; color:var(--muted)">Tekan tombol di atas untuk memuat laporan analisis otomatis yang disesuaikan dengan data Anda.</p>
+          </div>
+      </div>
+      <!-- END NEW: ANALISIS NARASI OTOMATIS -->
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.04);margin:16px 0" />
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="card" style="padding:15px">
+          <div style="font-weight:700">Rumus Allometrik Dari Data Tinggi</div>
+          <div class="small-muted" style="margin-top:10px;line-height:1.55">
+            CATATAN: Tinggi (H) dalam rumus ini menggunakan Meter (m).<br>
+            <strong>Estimasi DBH:</strong><br>DBH (cm) = 0.65 × H^0.92<br>
+            <strong>Volume:</strong><br>V (m³) = 0.00039 × H^2.43<br>
+            <strong>Biomassa (AGB):</strong><br>B (kg) = 0.0509 × (DBH² × H)<br>
+            <strong>Karbon:</strong><br>C (kg) = B × 0.47<br>
+            <small style="color:var(--accent)">Karbon/Hektare = avg(C) × (10000 / spacing²) — tidak digunakan di metrik utama</small>
+          </div>
+        </div>
+
+        <div class="card" style="padding:15px;max-height:220px;overflow-y:auto">
+          <div style="font-weight:700">Daftar Pustaka singkat</div>
+          <ol class="small-muted" style="margin-top:10px;line-height:1.6">
+            <li>Brown, S. (1997). Estimating biomass.</li>
+            <li>Chave et al. (2005). Allometry of tropical trees.</li>
+            <li>IPCC (2006). Guidelines for National Greenhouse Gas Inventories.</li>
+            <li>Zianis et al. (2005). Review of biomass equations.</li>
+          </ol>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- modal root -->
+  <div id="modalRoot" style="display:none"></div>
+
+<script>
+// =========================================================
+// 1. CONFIG & VARIABLE DECLARATION
+// =========================================================
+const DEFAULT_API = document.getElementById('defaultApi').value.trim();
+const LS_KEY = 'montana_enh_saved_v5';
+const VALID_H_MIN_CM = 10; 
+const VALID_H_MAX_CM = 10000; 
+const VALID_H_MIN_M = VALID_H_MIN_CM / 100; // 0.1 m
+const VALID_H_MAX_M = VALID_H_MAX_CM / 100; // 100.0 m
+const SETTINGS = {
+  VALID_H_MIN_M,
+  VALID_H_MAX_M,
+  WOOD_PRICE_PER_M3: 1500000, // PERUBAHAN HARGA: Rp 1.500.000
+  WOOD_DENSITY_TON_PER_M3: 0.38
+};
+
+// NEW: CACHING KEYS
+const LS_DATA_KEY = 'montana_data_cached';
+const LS_DATE_KEY = 'montana_last_load_date';
+
+// DOM Refs
+const inputUrl = document.getElementById('inputUrl');
+const savedListEl = document.getElementById('savedList');
+const defaultSpacing = document.getElementById('defaultSpacing');
+const totalCount = document.getElementById('totalCount');
+const validCount = document.getElementById('validCount');
+const mMean = document.getElementById('mMean');
+const mMedian = document.getElementById('mMedian');
+const mSD = document.getElementById('mSD');
+const mCarbonTotal = document.getElementById('mCarbonTotal');
+const histCtx = document.getElementById('histogram').getContext('2d');
+const carbonCtx = document.getElementById('carbonByYear').getContext('2d');
+const dbhCtx = document.getElementById('dbhHistogram').getContext('2d');
+const volCtx = document.getElementById('volHistogram').getContext('2d');
+const tableBody = document.getElementById('tableBody');
+const totalVolumeM3El = document.getElementById('totalVolumeM3');
+const totalVolumeTonEl = document.getElementById('totalVolumeTon');
+const estValueSengonEl = document.getElementById('estValueSengon');
+const woodPriceDisplay = document.getElementById('woodPriceDisplay');
+const btnGenerateAnalysis = document.getElementById('btnGenerateAnalysis');
+const analysisOutput = document.getElementById('analysisOutput');
+const leftPanel = document.getElementById('leftPanel');
+const mainContainer = document.getElementById('mainContainer');
+const toggleButton = document.getElementById('toggleButton');
+const btnLoadAll = document.getElementById('btnLoadAll');
+const btnLoadDefault = document.getElementById('btnLoadDefault');
+const btnClearList = document.getElementById('btnClearList');
+const btnClearData = document.getElementById('btnClearData');
+const btnAdd = document.getElementById('btnAdd');
+const btnAddDefault = document.getElementById('btnAddDefault');
+const btnExportCsv = document.getElementById('btnExportCsv');
+const btnDetectBimodal = document.getElementById('btnDetectBimodal');
+
+let saved = [];
+let data = []; 
+let histChart=null, carbonChart=null, dbhChart=null, volChart=null;
+
+let analysisStats = {
+    totalVolumeM3: 0, totalCarbonTon: 0, woodPrice: SETTINGS.WOOD_PRICE_PER_M3, estValue: 0,
+    meanHeight: 0, totalCount: 0, validCount: 0, heights: [], volumes: [],
+    speciesSummary: {}, carbonTrend: 'Stabil', carbonChange: 0
+};
+
+// Set Chart Defaults
+Chart.defaults.color = '#e6eef8';
+Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+
+
+// =========================================================
+// 2. HELPER FUNCTIONS
+// =========================================================
+
+// NEW: Check if the provided date string is today
+function isToday(dateString) {
+    if (!dateString) return false;
+    const today = new Date();
+    const cachedDate = new Date(dateString);
+    return today.getFullYear() === cachedDate.getFullYear() &&
+           today.getMonth() === cachedDate.getMonth() &&
+           today.getDate() === cachedDate.getDate();
+}
+
+function saveSaved(){ localStorage.setItem(LS_KEY, JSON.stringify(saved)); renderSaved(); }
+function loadSaved(){ try{ saved = JSON.parse(localStorage.getItem(LS_KEY)) || []; }catch(e){ saved = []; } }
+function escapeHtml(s){ return String(s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&quot;'}[c])); }
+function showToast(msg){ console.log(msg); alert(msg); }
+function num(v){ if(v===null||v===undefined||v==='') return null; const s=String(v).trim().replace(/\s+/g,'').replace(',', '.'); const n=parseFloat(s); return isNaN(n)?null:n; }
+function tryDate(v){ 
+  if(!v) return null; 
+  const d=new Date(v); 
+  if(!isNaN(d.getTime())) return d; 
+  const m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); 
+  if(m){ 
+    const day=+m[1], mon=+m[2]-1, yr=+m[3]; 
+    if(mon<0||mon>11||day<1||day>31) return null;
+    return new Date(yr<100?(yr<70?2000+yr:1900+yr):yr, mon, day); 
+  } 
+  return null; 
+}
+function estDBH(H){ return H===null? null : 0.65 * Math.pow(H,0.92); }
+function estVol(H){ return H===null? null : 0.00039 * Math.pow(H,2.43); }
+function estBio(DBH,H){ return (DBH===null||H===null)? null : 0.0509 * (Math.pow(DBH,2) * H); }
+function estC(bio){ return bio===null? null : bio * 0.47; }
+
+function normalize(raw){
+    const map = {};
+    for (const k in raw) {
+        map[k.toLowerCase().trim()] = raw[k];
+    }
+
+    const out = {};
+
+    // ID
+    out.id = map['id'] || map['no'] || map['uid'] || '';
+
+    // Tanggal (asli)
+    out.tanggal_raw = map['tanggal'] || map['date'] || map['time'] || '';
+    out.date = tryDate(out.tanggal_raw);
+
+    // Tahun Tanam dari sheet
+    const plantingYear = num(
+        map['tahun tanam'] ||    // KOL0M YANG ADA DI SHEET KAMU
+        map['tahun_tanam'] ||
+        map['thn_tanam'] ||
+        map['tahun'] ||
+        map['year'] ||
+        map['planting_year']
+    );
+
+    // FIX: Jika tanggal invalid → gunakan Tahun Tanam
+    if (!out.date || isNaN(out.date.getTime())) {
+        if (plantingYear) {
+            out.date = new Date(plantingYear, 0, 1); // 1 Januari
+        } else {
+            out.date = new Date("2025-01-01"); // fallback terakhir
+        }
+    }
+
+    // Species
+    out.species = map['tanaman'] || map['species'] || 'Unknown';
+
+    // Tinggi (cm → meter)
+    const H_raw = num(
+        map['tinggi'] ||
+        map['height'] ||
+        map['h'] ||
+        map['height_m']
+    );
+    out.H = H_raw === null ? null : (H_raw / 100);
+
+    // DBH
+    const fieldDbh = num(map['dbh']);
+    out.dbh = out.H ? estDBH(out.H) : fieldDbh;
+    if (fieldDbh !== null && out.H === null) out.dbh = fieldDbh;
+
+    // Volume
+    out.vol = out.H ? estVol(out.H) : (num(map['volume']) || null);
+
+    // Biomassa
+    out.bio = (out.dbh && out.H)
+        ? estBio(out.dbh, out.H)
+        : (num(map['biomass']) || null);
+
+    // Karbon
+    out.carbon = out.bio
+        ? estC(out.bio)
+        : (num(map['carbon']) || null);
+
+    out._raw = raw;
+    return out;
+}
+
+function stats(arr){
+  const nums = arr.filter(x=>x!==null && !isNaN(x)).sort((a,b)=>a-b);
+  const n = nums.length; if(n===0) return null;
+  const sum = nums.reduce((a,b)=>a+b,0); const mean = sum/n;
+  const median = (n%2===1)? nums[(n-1)/2] : (nums[n/2-1]+nums[n/2])/2;
+  const sd = Math.sqrt(nums.reduce((s,x)=>s+Math.pow(x-mean,2),0)/(n-1||1));
+  const p = (q)=>{ const idx = (q/100)*(n-1); const lo=Math.floor(idx), hi=Math.ceil(idx); if(lo===hi) return nums[lo]; return nums[lo] + (idx-lo)*(nums[hi]-nums[lo]); };
+  const skew = (n>2) ? ( (n/((n-1)*(n-2))) * nums.reduce((s,x)=> s + Math.pow((x-mean)/sd,3), 0) ) : 0;
+  return {n,mean,median,sd,min:nums[0],max:nums[n-1],p10:p(10),p25:p(25),p50:p(50),p75:p(75),p90:p(90),skew};
+}
+function parseSheet(u){
+  if(!u) return null;
+  u = String(u).trim();
+  const m = u.match(/\/d\/([a-zA-Z0-9-_]+)/);
+  const id = m ? m[1] : (u.match(/^([a-zA-Z0-9-_]{10,})$/)?u:null);
+  const gidm = u.match(/[?&]gid=(\d+)/);
+  const gid = gidm ? gidm[1] : '0';
+  return id? {id,gid,raw:u}:null;
+}
+function parseCsv(txt){
+  const lines = txt.split(/\r?\n/).filter(l=>l.trim().length>0);
+  if(lines.length===0) return [];
+  const headers = lines[0].split(/,(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)/).map(h=>h.replace(/^\"|\"$/g,'').trim().toLowerCase());
+  const out=[];
+  for(let i=1;i<lines.length;i++){
+    const cols = lines[i].split(/,(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)/).map(c=>c.replace(/^\"|\"$/g,'').trim());
+    const obj={};
+    headers.forEach((h,idx)=> obj[h]= cols[idx]===undefined? '': cols[idx]);
+    out.push(obj);
+  }
+  return out;
+}
+function detectBimodal(heights){ 
+  if(!heights || heights.length<20) return {bimodal:false,reason:'Dataset terlalu kecil (<20)'};
+  const s = stats(heights);
+  if(s===null) return {bimodal:false,reason:'Data tidak valid'};
+  const bins = Math.min(12, Math.ceil(Math.log2(heights.length) + 1));
+  const min=s.min, max=s.max;
+  const width=(max-min)/bins;
+  if(width===0) return {bimodal:false,reason:'Semua tinggi sama'};
+  const counts = new Array(bins).fill(0);
+  heights.forEach(h=>{ let i = Math.floor((h-min)/width); if(i>=bins) i=bins-1; counts[i]++; });
+  const smooth = counts.map((v,i)=> ( (counts[i-1]||0) + v + (counts[i+1]||0) )/3 );
+  let peaks=0; 
+  for(let i=1;i<smooth.length-1;i++) {
+    if(smooth[i]>smooth[i-1] && smooth[i]>smooth[i+1]) {
+      if(smooth[i] > (Math.max(...smooth) * 0.05)) { peaks++; }
+    }
+  }
+  return {bimodal: peaks>=2, peaks,counts};
+}
+
+
+// =========================================================
+// 3. RENDER FUNCTIONS (Chart.js)
+// =========================================================
+
+// ========== RENDER TABLE ==========
+function renderTable(arr){
+  tableBody.innerHTML = "";
+  arr.forEach((d, idx) => {
+    const carbonPerTree = d.carbon !== null ? d.carbon.toFixed(2) + " kg" : "-";
+    const rowClass =
+      d.H === null || d.H < SETTINGS.VALID_H_MIN_M || d.H > SETTINGS.VALID_H_MAX_M
+        ? 'style="background:rgba(255,100,100,0.05);"' : "";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td ${rowClass}>${escapeHtml(d.id || "")}</td>
+      <td ${rowClass}>${d.date ? d.date.toLocaleDateString("id-ID") : "-"}</td>
+      <td ${rowClass} style="font-weight:700">${d.H !== null ? d.H.toFixed(2) : "-"}</td>
+      <td ${rowClass}>${d.dbh !== null ? d.dbh.toFixed(2) : "-"}</td>
+      <td ${rowClass}>${d.vol !== null ? d.vol.toFixed(4) : "-"}</td>
+      <td ${rowClass}>${d.bio !== null ? d.bio.toFixed(2) : "-"}</td>
+      <td ${rowClass}>${d.carbon !== null ? d.carbon.toFixed(2) : "-"}</td>
+      <td ${rowClass}>${carbonPerTree}</td>
+      <td ${rowClass}>
+        <button onclick="openModal(${idx})" class="btn ghost" style="padding:4px 8px;font-size:12px">
+          Detail
+        </button>
+      </td>`;
+    tableBody.appendChild(tr);
+  });
+}
+
+// ========== HISTOGRAM (tinggi) ==========
+function renderHistogram(heights){
+  if(histChart) histChart.destroy();
+  if(heights.length === 0) return;
+
+  const s = stats(heights);
+  const bins = Math.min(12, Math.ceil(Math.log2(heights.length) + 1));
+  const rangeMin = Math.max(s.min, SETTINGS.VALID_H_MIN_M);
+  const rangeMax = Math.min(s.max, SETTINGS.VALID_H_MAX_M);
+  const width = (rangeMax - rangeMin) / bins;
+  const counts = new Array(bins).fill(0);
+  const labels = [];
+  for (let i = 0; i < bins; i++) {
+    const start = rangeMin + i * width;
+    const end = rangeMin + (i + 1) * width;
+    labels.push(`${start.toFixed(1)} - ${end.toFixed(1)} m`);
+  }
+  heights.forEach(h => {
+    let i = Math.floor((h - rangeMin) / width);
+    if (i >= bins) i = bins - 1;
+    counts[i]++;
+  });
+
+  histChart = new Chart(histCtx, {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: [{
+        label: "Frekuensi",
+        data: counts,
+        backgroundColor: "rgba(96,165,250,0.85)",
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: true }},
+      scales: {
+        x: { title: { display: true, text: `Tinggi (m) [Filter: ${VALID_H_MIN_CM}-${VALID_H_MAX_CM} cm]`}, grid: { display: false }},
+        y: { beginAtZero: true, title: { display: true, text: "Frekuensi" }}
+      }
+    }
+  });
+}
+
+// ========== DBH HISTOGRAM ==========
+function renderDBHHistogram(arr){
+  if(dbhChart) dbhChart.destroy();
+  const values = arr
+    .filter(d=>d.dbh!==null && d.H!==null && d.H>=SETTINGS.VALID_H_MIN_M && d.H<=SETTINGS.VALID_H_MAX_M)
+    .map(d=>d.dbh);
+  if(values.length===0) return;
+  const bins = Math.min(12, Math.ceil(Math.log2(values.length) + 1));
+  const s = stats(values);
+  const rangeMin = s.min, rangeMax = s.max, width = (rangeMax-rangeMin)/bins;
+  const counts = new Array(bins).fill(0); const labels=[];
+  for(let i=0;i<bins;i++){ const start=rangeMin + i*width; const end=start+width; labels.push(`${start.toFixed(1)} - ${end.toFixed(1)} cm`); }
+  values.forEach(v=>{ let i=Math.floor((v-rangeMin)/width); if(i>=bins) i=bins-1; counts[i]++; });
+
+  dbhChart = new Chart(dbhCtx, {
+    type:'bar', data:{ labels, datasets:[{ label:'Jumlah Pohon', data:counts, backgroundColor:'rgba(96,165,250,0.9)', borderRadius:6 }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false }, tooltip:{ enabled:true }}, scales:{ x:{ title:{ display:true, text:'DBH (cm)' }}, y:{ beginAtZero:true, title:{ display:true, text:'Jumlah Pohon' }}} }
+  });
+}
+
+// ========== VOLUME HISTOGRAM ==========
+function renderVolHistogram(arr){
+  if(volChart) volChart.destroy();
+  const values = arr
+    .filter(d=>d.vol!==null && d.H!==null && d.H>=SETTINGS.VALID_H_MIN_M && d.H<=SETTINGS.VALID_H_MAX_M)
+    .map(d=>d.vol);
+  if(values.length===0) return;
+  const bins = Math.min(12, Math.ceil(Math.log2(values.length) + 1));
+  const s = stats(values);
+  const rangeMin = s.min, rangeMax = s.max, width = (rangeMax-rangeMin)/bins;
+  const counts = new Array(bins).fill(0); const labels=[];
+  for(let i=0;i<bins;i++){ const start=rangeMin + i*width; const end=start+width; labels.push(`${start.toFixed(4)} - ${end.toFixed(4)} m³`); }
+  values.forEach(v=>{ let i=Math.floor((v-rangeMin)/width); if(i>=bins) i=bins-1; counts[i]++; });
+
+  volChart = new Chart(volCtx, {
+    type:'bar', data:{ labels, datasets:[{ label:'Jumlah Pohon', data:counts, backgroundColor:'rgba(249,115,22,0.95)', borderRadius:6 }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false }, tooltip:{ enabled:true }}, scales:{ x:{ title:{ display:true, text:'Volume (m³ per pohon)' }}, y:{ beginAtZero:true, title:{ display:true, text:'Jumlah Pohon' }}} }
+  });
+}
+
+// ========== CARBON BY YEAR (TON) ==========
+function renderCarbonByYear(arr) {
+  if (carbonChart) carbonChart.destroy();
+
+  // ============================================
+  // 🔥 FIX BESAR: Hapus tahun error (1970, 1969, null, NaN)
+  // ============================================
+  arr = arr.filter(d => {
+    if (!d.date) return false;
+    const y = d.date.getFullYear();
+
+    // Buang tahun-tahun tidak masuk akal
+    if (isNaN(y)) return false;
+    if (y < 2000) return false;  // 1970 terhapus di sini
+    if (y > 2100) return false;
+
+    return true;
+  });
+
+  // Jika setelah filter kosong, jangan crash
+  if (arr.length === 0) return;
+
+  // ============================================
+  // GROUPING: Tahun × Species
+  // ============================================
+  const grouped = arr.reduce((acc, d) => {
+    const year = d.date.getFullYear();
+    const species = d.species || "Unknown";
+
+    const key = `${year}-${species}`;
+    if (!acc[key]) {
+      acc[key] = { year, species, carbon_sum: 0 };
+    }
+    acc[key].carbon_sum += d.carbon || 0;
+    return acc;
+  }, {});
+
+  const chartData = Object.values(grouped);
+  if (chartData.length === 0) return;
+
+  // Daftar tahun & species
+  const years = [...new Set(chartData.map(d => d.year))].sort((a, b) => a - b);
+  const speciesList = [...new Set(chartData.map(d => d.species))].sort();
+
+  // Warna dataset
+  const colors = [
+    "#34d399","#60a5fa","#f97316","#a855f7",
+    "#f472b6","#facc15","#6b7280","#2dd4bf",
+    "#f43f5e","#4ade80"
+  ];
+
+  // Dataset per species
+  const datasets = speciesList.map((species, idx) => {
+    const dataPoints = years.map(year => {
+      const row = chartData.find(d => d.year === year && d.species === species);
+      return row ? (row.carbon_sum / 1000) : 0; // kg → ton
+    });
+
+    return {
+      label: species,
+      data: dataPoints,
+      backgroundColor: colors[idx % colors.length],
+      borderColor: colors[idx % colors.length],
+      borderWidth: 1,
+      borderRadius: 6,
+      stack: "stack1"
+    };
+  });
+
+  // ============================================
+  // RENDER CHART
+  // ============================================
+  carbonChart = new Chart(carbonCtx, {
+    type: "bar",
+    data: { labels: years, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "top" },
+        tooltip: { mode: "index", intersect: false }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          title: { display: true, text: "Tahun Pengukuran" }
+        },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          title: { display: true, text: "Total Karbon (ton)" }
+        }
+      }
+    }
+  });
+}
+
+
+// =========================================================
+// 4. MAIN DATA PROCESSING & UPDATE FUNCTION
+// =========================================================
+function postLoadProcessing(){
+  const spacing = Number(defaultSpacing.value) || 4; 
+  
+  const heights = data.map(d=>d.H).filter(x=>x!==null && x >= SETTINGS.VALID_H_MIN_M && x <= SETTINGS.VALID_H_MAX_M);
+  const s = stats(heights);
+  
+  // 1. Update DOM & Analysis Stats for Count/Height
+  analysisStats.totalCount = data.length;
+  analysisStats.validCount = heights.length;
+  analysisStats.heights = heights;
+
+  totalCount.textContent = data.length; 
+  validCount.textContent = heights.length;
+  
+  if(s){ 
+    mMean.textContent = s.mean.toFixed(2); 
+    mMedian.textContent = s.median.toFixed(2); 
+    mSD.textContent = s.sd.toFixed(2); 
+    analysisStats.meanHeight = s.mean;
+  } else { 
+    mMean.textContent = mMedian.textContent = mSD.textContent = '-'; 
+    analysisStats.meanHeight = 0;
+  }
+  
+  // 2. Total Carbon
+  const validCarbon = data
+    .filter(d => d.carbon !== null && d.H >= SETTINGS.VALID_H_MIN_M && d.H <= SETTINGS.VALID_H_MAX_M)
+    .map(d => d.carbon);
+  const totalCarbonKg = validCarbon.length ? validCarbon.reduce((a, b) => a + b, 0) : 0;
+  const totalCarbonTon = totalCarbonKg / 1000;
+  mCarbonTotal.textContent = totalCarbonTon.toFixed(2) + " ton";
+  analysisStats.totalCarbonTon = totalCarbonTon;
+
+  // 3. Total Volume
+  const validVolumes = data.filter(d => d.vol !== null && d.H >= SETTINGS.VALID_H_MIN_M && d.H <= SETTINGS.VALID_H_MAX_M).map(d=>d.vol);
+  const totalVolume = validVolumes.length ? validVolumes.reduce((a,b)=>a+b,0) : 0;
+  const totalVolumeTon = totalVolume * (SETTINGS.WOOD_DENSITY_TON_PER_M3 || 0);
+  totalVolumeM3El.textContent = totalVolume.toFixed(2) + ' m³';
+  totalVolumeTonEl.textContent = (SETTINGS.WOOD_DENSITY_TON_PER_M3? totalVolumeTon.toFixed(2) + ' ton' : '-');
+  analysisStats.totalVolumeM3 = totalVolume;
+  analysisStats.volumes = validVolumes;
+
+  // 4. Estimasi Nilai Kayu Sengon
+  const estValue = totalVolume * SETTINGS.WOOD_PRICE_PER_M3; // Menggunakan harga baru
+  estValueSengonEl.textContent = 'Rp ' + (estValue? estValue.toLocaleString('id-ID') : '0');
+  woodPriceDisplay.textContent = 'Rp ' + (SETTINGS.WOOD_PRICE_PER_M3).toLocaleString('id-ID');
+  analysisStats.estValue = estValue;
+  
+  // 5. Species Summary
+  const speciesData = data.filter(d => d.carbon !== null && d.H >= SETTINGS.VALID_H_MIN_M && d.H <= SETTINGS.VALID_H_MAX_M);
+  const speciesGroups = speciesData.reduce((acc, d) => {
+      const sp = d.species || 'Unknown';
+      acc[sp] = (acc[sp] || 0) + (d.carbon/1000); // Carbon in Ton
+      return acc;
+  }, {});
+  analysisStats.speciesSummary = speciesGroups;
+
+  // Panggil semua fungsi render
+  renderHistogram(heights);
+  renderCarbonByYear(speciesData);
+  renderTable(data);
+  renderDBHHistogram(data);
+  renderVolHistogram(data);
+}
+
+
+// =========================================================
+// 5. UI/UX & CACHING CORE FUNCTIONS
+// =========================================================
+
+// FIX: Implementasi fungsi toggleDataPanel()
+function toggleDataPanel() {
+    const isVisible = !leftPanel.classList.contains('hidden');
+
+    if (isVisible) {
+        leftPanel.classList.add('hidden');
+        mainContainer.classList.add('full-width-grid');
+        toggleButton.innerHTML = '<span class="material-icons" style="font-size:18px; transform:rotate(-90deg)">menu</span><span>Tampilkan Input Data</span>';
+    } else {
+        leftPanel.classList.remove('hidden');
+        mainContainer.classList.remove('full-width-grid');
+        toggleButton.innerHTML = '<span class="material-icons" style="font-size:18px; transform:rotate(90deg)">menu</span><span>Sembunyikan Input Data</span>';
+    }
+}
+
+function generateAnalysis() {
+    // ... (logic analysis unchanged)
+    if (analysisStats.validCount === 0) {
+        analysisOutput.innerHTML = '<p style="text-align:center; color:var(--accent-3); font-weight:600">⚠ Gagal menghasilkan analisis. Tidak ada data valid yang dimuat.</p>';
+        return;
+    }
+
+    btnGenerateAnalysis.disabled = true;
+    btnGenerateAnalysis.innerHTML = '<span class="spinner mr-2"></span> Menganalisis Data...';
+
+    const { totalVolumeM3, totalCarbonTon, estValue, meanHeight, validCount, heights, volumes, speciesSummary } = analysisStats;
+    const sHeight = stats(heights);
+    const sVolume = stats(volumes);
+    const estValueLocale = estValue.toLocaleString('id-ID');
+    const totalSpecies = Object.keys(speciesSummary).length;
+    
+    // --- Interpretasi Statistik untuk Narasi ---
+    let heightInterpretation = '';
+    if (sHeight && sHeight.p90 < 5) {
+        heightInterpretation = `Tegakan masih muda (tinggi rata-rata ${sHeight.mean.toFixed(2)} m), dengan 90% pohon di bawah ${sHeight.p90.toFixed(2)} m. Ini mengindikasikan fase pertumbuhan awal yang memerlukan manajemen intensif.`;
+    } else if (sHeight && sHeight.p10 > 15) {
+        heightInterpretation = `Tegakan dominan dewasa (tinggi rata-rata ${sHeight.mean.toFixed(2)} m). Fokus harus pada rotasi dan manajemen panen.`;
+    } else if (sHeight) {
+        heightInterpretation = `Tegakan menunjukkan variasi umur yang luas (tinggi rata-rata ${sHeight.mean.toFixed(2)} m). Sebaran tinggi dari ${sHeight.min.toFixed(2)} m hingga ${sHeight.max.toFixed(2)} m menuntut manajemen selektif.`;
+    } else {
+        heightInterpretation = 'Data tinggi tidak cukup untuk analisis pertumbuhan.';
+    }
+    
+    const dbhInterpretation = (sHeight && sHeight.skew > 0.5) ? 
+        'Distribusi ukuran pohon (DBH) condong ke kiri, mengindikasikan dominasi pohon-pohon muda/kecil. Hal ini wajar pada permulaan siklus tanam.' : 
+        'Distribusi DBH cenderung normal atau seragam, menandakan tegakan yang relatif merata dalam satu periode pertumbuhan. ';
+
+    const trend = analysisStats.carbonTrend === 'Meningkat' ? 'peningkatan' : 'stagnasi/penurunan';
+    const trendDetail = analysisStats.carbonTrend === 'Meningkat' ? `Carbon Stock menunjukkan peningkatan yang stabil yang valid untuk pelaporan MRV.` : `Carbon Stock menunjukkan tren ${analysisStats.carbonTrend.toLowerCase()}.`;
+
+
+    // --- TEMPLATE NARASI LENGKAP ---
+    const narrativeHTML = `
+        <h2 style="color:var(--accent-2)">FULL NARASI ANALISIS MONTANA AI</h2>
+
+        <h3 style="color:var(--accent)">1. Gambaran Umum Dataset</h3>
+        <p>Dataset terdiri dari ${analysisStats.totalCount} titik pengukuran, dengan ${analysisStats.validCount} titik (${((analysisStats.validCount/analysisStats.totalCount)*100).toFixed(1)}%) yang valid. Data telah diestimasi DBH, Volume, Biomassa, dan Karbon menggunakan model allometrik berbasis tinggi (H).</p>
+
+        <h3 style="color:var(--accent)">2. Karakteristik Pertumbuhan Tinggi Tanaman</h3>
+        <p>${heightInterpretation} Profil ini penting untuk menentukan strategi pengelolaan, seperti *thinning* atau rotasi panen.</p>
+
+        <h3 style="color:var(--accent)">3. Analisis Diameter (DBH)</h3>
+        <p>DBH diestimasi berdasarkan tinggi. Histogram DBH memberi gambaran struktur tegakan:</p>
+        <ul>
+            <li>Struktur: ${dbhInterpretation}</li>
+            <li>Potensi: DBH adalah indikator utama kualitas kayu dan potensi panen komersial.</li>
+        </ul>
+
+        <h3 style="color:var(--accent)">4. Analisis Volume Pohon (m³ per pohon)</h3>
+        <p>Volume adalah dasar penilaian nilai ekonomi kayu. Distribusi volume menunjukkan produktivitas per pohon.</p>
+        <p><strong>Total Volume Kayu:</strong> ${totalVolumeM3.toFixed(2)} m³ dari seluruh pohon valid. Volume rata-rata per pohon adalah ${sVolume ? sVolume.mean.toFixed(4) : '-'} m³.</p>
+        
+        <h3 style="color:var(--accent)">5. Biomassa dan Karbon Per Pohon</h3>
+        <p>Karbon dihitung dari biomassa. Nilai karbon per pohon mencerminkan kapasitas penyerapan CO₂.</p>
+        <p><strong>Total Carbon Stock:</strong> ${totalCarbonTon.toFixed(2)} Ton.</p>
+
+        <h3 style="color:var(--accent)">6. Total Karbon (Ton) per Tahun — Trend</h3>
+        <p>Analisis tren (jika data multi-tahun) menunjukkan ${trend} Carbon Stock dari tahun ke tahun. ${trendDetail} Grafik ini sangat relevan untuk MRV karbon.</p>
+
+        <h3 style="color:var(--accent)">7. Estimasi Nilai Ekonomi Kayu Sengon</h3>
+        <p>Dengan total volume ${totalVolumeM3.toFixed(2)} m³ dan asumsi harga default **Rp ${SETTINGS.WOOD_PRICE_PER_M3.toLocaleString('id-ID')}/m³** (Disepakati: Rp 1.500.000), total estimasi nilai ekonomi langsung dari stok kayu yang tersedia adalah:</p>
+        <p style="font-size:1.4em; font-weight:700; color:var(--accent-3)">Rp ${estValueLocale}</p>
+
+        <h3 style="color:var(--accent)">8. Interpretasi Silvikultur & Manajemen Hutan</h3>
+        <ul style="padding-left:0;">
+            <li>Perencanaan Panen: Berdasarkan rata-rata tinggi dan volume, tegakan saat ini [Perlu evaluasi usia untuk menentukan kesiapan panen].</li>
+            <li>Rekomendasi: Jika tegakan muda, fokus pada pengurangan kompetisi (*thinning*).</li>
+            <li>Keanekaragaman Species: Ditemukan ${totalSpecies} jenis species yang berkontribusi pada penyerapan karbon.</li>
+        </ul>
+
+        <h3 style="color:var(--accent)">9. Kesimpulan Utama</h3>
+        <p>Secara keseluruhan, tegakan "Montana AI" berada dalam [fase pertumbuhan yang teridentifikasi]. Nilai estimasi kayu adalah Rp ${estValueLocale}, dan total karbon tersimpan mencapai ${totalCarbonTon.toFixed(2)} Ton.</p>
+    `;
+
+    setTimeout(() => {
+        analysisOutput.innerHTML = narrativeHTML;
+        btnGenerateAnalysis.disabled = false;
+        btnGenerateAnalysis.innerHTML = '<span class="material-icons" style="font-size:20px">article</span> Generate Narasi Analisis (Terkini)';
+        analysisOutput.scrollTop = 0;
+    }, 1500);
+}
+
+
+// NEW: Core function for loading data with cache logic
+async function loadDataFromSource(url, sourceTitle, useCache = true) {
+    let rawData = null;
+    let cacheStatus = "LIVE FETCH"; 
+
+    // --- 1. Cek Cache Hari Ini ---
+    if (useCache) {
+        const cachedDate = localStorage.getItem(LS_DATE_KEY);
+        const cachedDataJSON = localStorage.getItem(LS_DATA_KEY);
+        
+        if (cachedDataJSON && isToday(cachedDate)) {
+            try {
+                rawData = JSON.parse(cachedDataJSON);
+                cacheStatus = `CACHE: Hari Ini (${new Date(cachedDate).toLocaleTimeString()})`;
+            } catch (e) {
+                console.warn('Cache corrupted:', e);
+                localStorage.removeItem(LS_DATA_KEY);
+                localStorage.removeItem(LS_DATE_KEY);
+            }
+        }
+    }
+
+    // --- 2. Jika Tidak Ada Cache Hari Ini / Cache Gagal, Lakukan Fetch ---
+    if (!rawData || cacheStatus === "LIVE FETCH") {
+        try {
+            const res = await fetch(url + '?_=' + Date.now(), {cache:'no-store'});
+            if (!res.ok) throw new Error('HTTP Status: ' + res.status);
+            
+            const json = await res.json();
+            rawData = Array.isArray(json) ? json : (json.data || json.features || json.results || []);
+
+            // --- 3. Simpan ke Cache Baru ---
+            localStorage.setItem(LS_DATA_KEY, JSON.stringify(rawData));
+            localStorage.setItem(LS_DATE_KEY, new Date().toISOString());
+            cacheStatus = "LIVE FETCH & CACHE BARU";
+
+        } catch (e) {
+            console.error('Fetch API GAGAL:', e);
+
+            // --- 5. Fallback ke Cache Lama (jika ada) ---
+            const cachedDataJSON = localStorage.getItem(LS_DATA_KEY);
+            if (cachedDataJSON) {
+                try {
+                    rawData = JSON.parse(cachedDataJSON);
+                    cacheStatus = "FETCH GAGAL, FALLBACK CACHE LAMA";
+                } catch (e) {
+                    rawData = [];
+                    cacheStatus = "FETCH GAGAL & TIDAK ADA CACHE";
+                }
+            } else {
+                rawData = [];
+                cacheStatus = "FETCH GAGAL & TIDAK ADA CACHE";
+            }
+        }
+    }
+    
+    // Set global data dan panggil processing
+    data = rawData.map(normalize);
+    postLoadProcessing();
+    showToast(`Sumber: ${sourceTitle}. Status: ${cacheStatus}. Total: ${rawData.length} entri.`);
+}
+
+// NEW: loadByIndex (Uses caching core function)
+async function loadByIndex(i, forceReload = false){
+    if(!saved[i]) return;
+    const s = saved[i];
+    document.getElementById('defaultSpacing').value = s.spacing;
+    await loadDataFromSource(s.url, s.title || s.id, !forceReload); // useCache = !forceReload
+}
+
+// NEW: Button Reload Paksa
+function forceReloadData() {
+    if (confirm('Anda yakin ingin memaksa reload data? Ini akan menghapus cache lokal dan fetch API lagi.')) {
+        localStorage.removeItem(LS_DATA_KEY);
+        localStorage.removeItem(LS_DATE_KEY);
+        if (saved.length > 0) {
+            loadByIndex(0, true);
+        } else {
+             loadDataFromSource(document.getElementById('defaultApi').value.trim(), 'Default API', false);
+        }
+    }
+}
+
+// FIX: Export CSV function (added correct data structure mapping)
+btnExportCsv.addEventListener('click', ()=>{
+  if(!data || data.length===0) return showToast('Tidak ada data untuk diekspor');
+  const headers = ['id','tanggal','lat','lng','tinggi_m','dbh_cm','volume_m3','biomass_kg','carbon_kg'];
+  const lines = [headers.join(',')];
+  data.forEach(d=>{
+    const row = [
+      `"${String(d.id||'').replace(/"/g,'""') }"`,
+      `"${d.date? d.date.toISOString() : ''}"`,
+      `${d.lat!==null?d.lat:''}`,
+      `${d.lng!==null?d.lng:''}`,
+      `${d.H!==null?d.H:''}`, // Export in Meters
+      `${d.dbh!==null?d.dbh.toFixed(4):''}`, // Precision fix
+      `${d.vol!==null?d.vol.toFixed(6):''}`, // Precision fix
+      `${d.bio!==null?d.bio.toFixed(4):''}`, // Precision fix
+      `${d.carbon!==null?d.carbon.toFixed(4):''}` // Precision fix
+    ];
+    lines.push(row.join(','));
+  });
+  const csv = '\uFEFF' + lines.join('\r\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='analysis_export.csv'; a.click(); URL.revokeObjectURL(url);
+});
+
+
+// =========================================================
+// 6. EVENT LISTENERS & INIT
+// =========================================================
+
+// Panggil fungsi inisialisasi pada DOMContentLoaded
+document.addEventListener('DOMContentLoaded', () => {
+    // Tombol Muat Default sekarang memanggil loadByIndex(0)
+    document.getElementById('btnLoadDefault').addEventListener('click', async () => loadByIndex(0));
+
+    // Tombol Tambah & Simpan
+    document.getElementById('btnAdd').addEventListener('click', ()=>{
+        const u = inputUrl.value.trim(); 
+        if(!u) return showToast('Masukkan URL/ID'); 
+        const sp = Number(defaultSpacing.value) || 4;
+        saved.unshift({url:u,id:u.substring(0,30)+'...',spacing:sp,title:'URL Tersimpan'});
+        saveSaved(); 
+        inputUrl.value=''; 
+        showToast('Sumber disimpan');
+    });
+
+    // Tombol Simpan ke Daftar
+    document.getElementById('btnAddDefault').addEventListener('click', ()=>{
+        const u = document.getElementById('defaultApi').value.trim(); 
+        if(!u) return showToast('Default API kosong');
+        saved.unshift({url:u,id:'DEFAULT_API',spacing: Number(defaultSpacing.value) || 4, title:'Default Apps Script'});
+        saveSaved(); 
+        showToast('Default API ditambahkan pada daftar');
+    });
+
+    // Tombol Load Semua (Masih menggabungkan semua, tanpa cache per-source)
+    btnLoadAll.addEventListener('click', async ()=>{
+      if(saved.length===0) return showToast('Daftar kosong');
+      data = [];
+      let totalEntries = 0;
+      for(let i=0;i<saved.length;i++){
+        try{
+          const s = saved[i];
+          const res = await fetch(s.url + '?_=' + Date.now(), {cache:'no-store'}); 
+          if(res.ok){
+              const json = await res.json(); 
+              const arr = Array.isArray(json)? json : (json.data||json.features||json.results||[]);
+              data = data.concat(arr.map(normalize));
+              totalEntries += arr.length;
+          }
+        } catch(e){ console.warn(`skip source ${s.id}`, e); }
+      }
+      postLoadProcessing(); 
+      showToast(`Load semua selesai. Total: ${totalEntries} entri`);
+    });
+
+    // Tombol Hapus Daftar
+    btnClearList.addEventListener('click', ()=>{ if(confirm('Hapus seluruh daftar sumber tersimpan?')){ saved=[]; saveSaved(); renderSaved(); } });
+
+    // Tombol Kosongkan Data
+    btnClearData.addEventListener('click', ()=>{ if(confirm('Kosongkan data analisis saat ini?')){ data=[]; postLoadProcessing(); } });
+
+    // Initial load (Auto-load)
+    (async function init(){
+        loadSaved();
+        if(!saved || saved.length===0){
+            saved = [{url:DEFAULT_API, id:'DEFAULT_API', spacing: Number(defaultSpacing.value) || 4, title:'Default Apps Script'}];
+            saveSaved();
+        }
+        renderSaved();
+        
+        // Auto-load first saved source using cache logic
+        await loadByIndex(0);
+    })();
+
+    // Render Saved List (must be defined)
+    function renderSaved(){
+      const savedListEl = document.getElementById('savedList');
+      const savedCount = document.getElementById('savedCount');
+      savedListEl.innerHTML=''; savedCount.textContent = saved.length;
+      saved.forEach((s,idx)=>{
+        const item = document.createElement('div'); item.className='saved-item';
+        // Tombol Load di daftar sekarang memanggil loadByIndex(idx)
+        item.innerHTML = `<div class="meta"><div style="font-weight:700">${escapeHtml(s.title||s.id)}</div><div class="small-muted">${escapeHtml(s.url)}</div></div><div><button onclick="loadByIndex(${idx})">Load</button></div>`;
+        savedListEl.appendChild(item);
+      });
+    }
+});
+</script>
+</body>
+</html>
