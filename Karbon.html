@@ -484,6 +484,8 @@ const mDeltaCarbon = document.getElementById('mDeltaCarbon');
 const mCarbonValueNow = document.getElementById('mCarbonValueNow');
 const mCarbonValueFuture = document.getElementById('mCarbonValueFuture');
 const btnGenerateAnalysis = document.getElementById('btnGenerateAnalysis');
+const fileInput = document.getElementById('fileInput'); // Tambahkan referensi file input
+const btnLoadFile = document.getElementById('btnLoadFile'); // Tambahkan referensi btnLoadFile
 
 const carbonGrowthCtx = document.getElementById('carbonGrowthChart').getContext('2d');
 const scatterByIDCtx = document.getElementById('scatterByID').getContext('2d');
@@ -557,11 +559,23 @@ function normalize(raw){
     out.date = tryDate(out.tanggal_raw);
     const year = out.date ? out.date.getFullYear() : null;
     if (!out.date || isNaN(out.date.getTime()) || year === null || year < 2000) {
-        return null;
+        // Jika data dari file CSV/JSON, ID harus ada, tanggal valid
+        if (map['id'] && map['tanggal']) {
+             // Lanjutkan jika tanggal invalid tapi ada ID, mungkin data non-time-series
+        } else {
+             return null;
+        }
     }
     out.species = map['tanaman'] || map['species'] || 'Unknown';
-    const H_raw = num(map['tinggi'] || map['height'] || map['h'] || map['height_m']);
-    out.H = H_raw === null ? null : (H_raw / 100); // Konversi cm ke meter
+    // Prioritaskan 'tinggi_m' jika ada, jika tidak, gunakan 'tinggi' (dianggap cm)
+    let H_raw = num(map['tinggi_m'] || map['height_m']);
+    if (H_raw === null) {
+        H_raw = num(map['tinggi'] || map['height'] || map['h']); // Ini akan dianggap CM
+        out.H = H_raw === null ? null : (H_raw / 100); // Konversi cm ke meter
+    } else {
+        out.H = H_raw; // Sudah dalam meter
+    }
+
     const fieldDbh = num(map['dbh']);
     out.dbh = out.H ? estDBH(out.H) : fieldDbh;
     if (fieldDbh !== null && out.H === null) out.dbh = fieldDbh;
@@ -582,6 +596,56 @@ function stats(arr){
   const skew = (n>2) ? ( (n/((n-1)*(n-2))) * nums.reduce((s,x)=> s + Math.pow((x-mean)/sd,3), 0) ) : 0;
   return {n,mean,median,sd,min:nums[0],max:nums[n-1],p10:p(10),p25:p(25),p50:p(50),p75:p(75),p90:p(90),skew};
 }
+
+// --- FUNGSI BARU UNTUK PARSING CSV ---
+function parseCSV(csvText) {
+    const lines = csvText.trim().split(/\r?\n/);
+    if (lines.length < 2) return [];
+    
+    // Header harus ada di baris pertama
+    const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/['"]/g, ''));
+    const results = [];
+
+    for (let i = 1; i < lines.length; i++) {
+        // Parsing sederhana, bisa dikembangkan untuk menangani quoted fields
+        const values = lines[i].split(',').map(v => v.trim().replace(/['"]/g, ''));
+        if (values.length !== headers.length) continue; // Lewati baris yang rusak
+        
+        const row = {};
+        headers.forEach((h, j) => {
+            row[h] = values[j];
+        });
+        results.push(row);
+    }
+    return results;
+}
+
+// --- FUNGSI BARU: GENERATE DUMMY DATA 200 SENGON ---
+function generateDummySengonDataRaw(count = 200, minH_m = 10, maxH_m = 30) {
+    const dummyDataRaw = [];
+    const minH_cm = minH_m * 100;
+    const maxH_cm = maxH_m * 100;
+
+    for (let i = 1; i <= count; i++) {
+        const id = `SGN-${String(i).padStart(3, '0')}`;
+        // Tinggi acak (H dalam sentimeter: 1000 - 3000)
+        const H_cm = Math.floor(Math.random() * (maxH_cm - minH_cm + 1)) + minH_cm;
+        
+        // Tanggal acak dalam 1 tahun terakhir, penting untuk simulasi pertumbuhan
+        const now = new Date();
+        const randomDaysAgo = Math.floor(Math.random() * 365); 
+        const randomDate = new Date(now.getTime() - randomDaysAgo * 24 * 60 * 60 * 1000);
+        
+        dummyDataRaw.push({
+            id: id,
+            tanggal: randomDate.toISOString().substring(0, 10),
+            tinggi: H_cm, // Dianggap CM oleh normalisasi
+            species: 'Sengon'
+        });
+    }
+    return dummyDataRaw;
+}
+
 
 /* RENDER: Table */
 function renderTable(arr){
@@ -1067,8 +1131,6 @@ function renderCarbonGrowthChart(yearly_carbon_growth_ton, current_umur_bulan, t
         return;
     }
 
-    const C_baseline_kg_per_tree = 0; 
-    // Hitung total baseline (jika ada)
     const C_baseline_ton = 0; 
 
     const umur_tahun = current_umur_bulan / 12;
@@ -1415,6 +1477,37 @@ function forceReloadData() {
     }
 }
 
+// --- FUNGSI BARU UNTUK MEMUAT FILE ---
+function loadFile(file) {
+    if (!file) return showToast('Pilih file CSV atau JSON.');
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const contents = e.target.result;
+        let rawData = [];
+        let fileType = file.name.split('.').pop().toLowerCase();
+
+        try {
+            if (fileType === 'json') {
+                rawData = JSON.parse(contents);
+            } else if (fileType === 'csv') {
+                rawData = parseCSV(contents);
+            } else {
+                return showToast('Tipe file tidak didukung. Gunakan .csv atau .json');
+            }
+        } catch (error) {
+            console.error(error);
+            return showToast('Gagal memproses file: ' + error.message);
+        }
+        data = rawData.map(normalize).filter(Boolean);
+        postLoadProcessing();
+        showToast(`File ${file.name} dimuat. Total: ${data.length} entri.`);
+    };
+    reader.onerror = (e) => showToast('Gagal membaca file: ' + e.target.error.name);
+    reader.readAsText(file);
+}
+// --- END FUNGSI BARU UNTUK MEMUAT FILE ---
+
+
 document.getElementById('btnExportCsv').addEventListener('click', ()=>{
   if(!data || data.length===0) return showToast('Tidak ada data untuk diekspor');
   const headers = ['id','tanggal','lat','lng','tinggi_m','dbh_cm','volume_m3','biomass_kg','carbon_kg','co2e_kg'];
@@ -1446,6 +1539,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnAddDefault').addEventListener('click', ()=>{ const u = document.getElementById('defaultApi').value.trim(); if(!u) return showToast('Default API kosong'); saved.unshift({url:u,id:'DEFAULT_API',spacing: Number(defaultSpacing.value) || 4, title:'Default Apps Script'}); saveSaved(); showToast('Default API ditambahkan pada daftar'); });
     document.getElementById('btnClearList').addEventListener('click', ()=>{ if(confirm('Hapus seluruh daftar sumber tersimpan?')){ saved=[]; saveSaved(); renderSaved(); } });
     document.getElementById('btnClearData').addEventListener('click', ()=>{ if(confirm('Kosongkan data analisis saat ini?')){ data=[]; postLoadProcessing(); } });
+    
+    // NEW: Event listener untuk memuat file
+    btnLoadFile.addEventListener('click', () => loadFile(fileInput.files[0]));
+
     loadSaved();
     if(!saved || saved.length===0){
         saved = [{url:DEFAULT_API, id:'DEFAULT_API', spacing: Number(defaultSpacing.value) || 4, title:'Default Apps Script'}];
@@ -1455,31 +1552,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Inisialisasi awal agar tombol toggle bekerja dengan benar
     leftPanel.style.display = 'block';
     mainContainer.style.gridTemplateColumns = '360px 1fr';
-
-    (async function tryLoad(){
-        await loadByIndex(0);
-        if (data.length === 0) {
-            const dummyData = [
-                { id: 'SGN-001', tanggal: '2025-10-01', tinggi: 70, species: 'Sengon' }, // H dalam cm
-                { id: 'SGN-001', tanggal: '2026-01-01', tinggi: 185, species: 'Sengon' },
-                { id: 'SGN-001', tanggal: '2027-01-01', tinggi: 300, species: 'Sengon' },
-                { id: 'JTI-002', tanggal: '2025-11-01', tinggi: 85, species: 'Jati' },
-                { id: 'JTI-002', tanggal: '2026-03-01', tinggi: 195, species: 'Jati' },
-                { id: 'JTI-002', tanggal: '2027-01-01', tinggi: 280, species: 'Jati' },
-                { id: 'SGN-003', tanggal: '2025-10-01', tinggi: 210, species: 'Sengon' },
-                { id: 'JTI-004', tanggal: '2025-10-01', tinggi: 90, species: 'Jati' },
-                { id: 'AKS-005', tanggal: '2025-12-01', tinggi: 350, species: 'Akasia' }
-            ];
-            data = dummyData.map(d => {
-                // Konversi tinggi ke cm di dummy data agar normalisasi bekerja
-                const H_m = d.tinggi / 100;
-                d.tinggi = H_m; 
-                return normalize(d);
-            }).filter(Boolean);
-            postLoadProcessing();
-            console.log('Menggunakan data dummy untuk visualisasi.');
-        }
-    })();
 
     function renderSaved(){
       const savedListEl = document.getElementById('savedList');
@@ -1491,7 +1563,21 @@ document.addEventListener('DOMContentLoaded', () => {
         savedListEl.appendChild(item);
       });
     }
+
+    (async function tryLoad(){
+        await loadByIndex(0);
+        
+        // --- LOGIKA DUMMY DATA ---
+        if (data.length === 0) {
+            const rawDummyData = generateDummySengonDataRaw(200, 10, 30); // 200 data Sengon, tinggi 10-30 meter
+            data = rawDummyData.map(normalize).filter(Boolean);
+            postLoadProcessing();
+            console.log('Menggunakan data dummy 200 Sengon (10-30m) untuk visualisasi.');
+        }
+        // --- END LOGIKA DUMMY DATA ---
+
+    })();
 });
 </script>
 </body>
-</html>
+</html>```
